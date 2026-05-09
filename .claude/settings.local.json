@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node .claude/skills/impeccable/scripts/load-context.mjs)",
+      "Bash(pnpm --version)",
+      "Bash(psql --version)",
+      "Bash(docker --version)",
+      "Bash(powershell -Command \"Get-Service -Name postgresql* | Select-Object Name, Status, DisplayName\")",
+      "Bash(npx --yes impeccable@latest --json src/components src/app)",
+      "Bash(npx --yes impeccable@latest --help)",
+      "Bash(npx --yes impeccable@latest detect --json src/components src/app)",
+      "Bash(npx --yes impeccable@latest detect src/components src/app)",
+      "Bash(npm run *)",
+      "Bash(netstat -ano)",
+      "mcp__Claude_in_Chrome__tabs_context_mcp",
+      "Bash(powershell -Command \"Test-Path .env\")",
+      "Bash(powershell -Command \"Remove-Item -Recurse -Force src/app/board, src/app/reports, src/app/sprints\")",
+      "Bash(npx prisma *)",
+      "Bash(npx tsc *)",
+      "Bash(cd \"E:/Project Individual/Dev-Task-Tracker\" && rm -rf \"src/app/p/[projectKey]/reports\" && ls \"src/app/p/[projectKey]\")",
+      "Bash(timeout 90 npx next build)",
+      "Bash(timeout 60 npx next build)",
+      "Bash(timeout 120 npx next build)"
+    ]
+  }
+}

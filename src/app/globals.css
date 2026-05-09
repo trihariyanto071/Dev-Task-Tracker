@@ -1,0 +1,166 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * DESIGN.md tokens, mirrored across the lightness axis.
+ * Cool slate neutrals + Considered Steel accent.
+ * Theme: dark default per the brief's scene sentence.
+ *
+ * "The Tinted Neutral Rule" — every neutral carries chroma ≥ 0.003 toward the cool-slate hue.
+ * Pure grays are forbidden.
+ */
+
+@layer base {
+  :root {
+    /* Light mode (toggle target). Mirrors dark across L axis. */
+    --bg:           oklch(96% 0.005 245);
+    --surface:      oklch(99% 0.003 245);
+    --surface-2:    oklch(94% 0.008 245);
+    --border:       oklch(88% 0.008 245);
+    --border-soft:  oklch(92% 0.006 245);
+    --text:         oklch(18% 0.010 245);
+    --text-muted:   oklch(45% 0.012 245);
+    --text-faint:   oklch(60% 0.010 245);
+
+    /* Considered Steel — the single accent. Same hue across modes. */
+    --accent:       oklch(50% 0.13 245);
+    --accent-soft:  oklch(50% 0.13 245 / 0.10);
+    --accent-ring:  oklch(50% 0.13 245 / 0.45);
+
+    /* Status indicators — inline use only, never on surfaces. */
+    --status-backlog:  oklch(60% 0.010 245);
+    --status-todo:     oklch(58% 0.10 245);
+    --status-progress: oklch(70% 0.13 80);
+    --status-review:   oklch(58% 0.14 290);
+    --status-done:     oklch(60% 0.13 145);
+
+    /* Priority dots — same restraint. */
+    --priority-low:    oklch(65% 0.008 245);
+    --priority-medium: oklch(70% 0.10 80);
+    --priority-high:   oklch(65% 0.15 35);
+    --priority-urgent: oklch(58% 0.20 25);
+  }
+
+  /*
+   * Dark mode = the default.
+   * Lightness mirrored, chroma slightly bumped on accent for perceptual parity.
+   */
+  .dark {
+    --bg:           oklch(15% 0.008 245);
+    --surface:      oklch(19% 0.010 245);
+    --surface-2:    oklch(23% 0.012 245);
+    --border:       oklch(28% 0.012 245);
+    --border-soft:  oklch(24% 0.010 245);
+    --text:         oklch(96% 0.008 245);
+    --text-muted:   oklch(65% 0.015 245);
+    --text-faint:   oklch(45% 0.012 245);
+
+    --accent:       oklch(64% 0.14 245);
+    --accent-soft:  oklch(64% 0.14 245 / 0.16);
+    --accent-ring:  oklch(64% 0.14 245 / 0.55);
+
+    --status-backlog:  oklch(50% 0.010 245);
+    --status-todo:     oklch(64% 0.11 245);
+    --status-progress: oklch(72% 0.14 80);
+    --status-review:   oklch(66% 0.15 290);
+    --status-done:     oklch(66% 0.14 145);
+
+    --priority-low:    oklch(50% 0.008 245);
+    --priority-medium: oklch(72% 0.11 80);
+    --priority-high:   oklch(68% 0.16 35);
+    --priority-urgent: oklch(62% 0.22 25);
+  }
+
+  html {
+    color-scheme: dark light;
+  }
+
+  /*
+   * Body type — per typography.md's dark-mode bump:
+   * line-height +0.05, slight letter-spacing, optional weight shift.
+   */
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-feature-settings: "ss01", "cv11";
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  .dark body {
+    /* Compensate for perceived weight loss on dark surfaces. */
+    letter-spacing: 0.005em;
+  }
+
+  /* Tabular numerals on metrics + IDs. */
+  .nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Focus ring: Considered Steel, never a shadow. */
+  *:focus-visible {
+    outline: 2px solid var(--accent-ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Buttons reset their browser focus halo; we add it back semantically. */
+  button:focus-visible {
+    outline: 2px solid var(--accent-ring);
+    outline-offset: 2px;
+  }
+
+  /* Selection color: tinted accent. */
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+
+  /* Scrollbars: quiet, neutral. (WebKit + Firefox) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border: 2px solid var(--bg);
+    border-radius: 6px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--text-faint);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Explicit user override (Settings → Reduce motion). Forces reduced motion
+     regardless of system preference. */
+  html[data-reduce-motion="true"] *,
+  html[data-reduce-motion="true"] *::before,
+  html[data-reduce-motion="true"] *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  /* Anchor for the slide-in detail panel.
+     Uses transform (NOT width animation) per DESIGN.md motion rules. */
+  .panel-shell {
+    contain: layout paint;
+    transform: translateX(0);
+  }
+}

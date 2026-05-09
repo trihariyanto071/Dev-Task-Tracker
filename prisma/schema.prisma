@@ -1,0 +1,221 @@
+// DevTrack — task tracker for small dev teams.
+// Schema commits to: project-prefixed task IDs (e.g. DTR-42),
+// fractional float positions for drag-drop ordering (rebalance lazily),
+// and event-sourcing-lite for activity feed.
+
+generator client {
+  provider = "prisma-client"
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  initials      String    @db.VarChar(2)
+  hue           Int       // OKLCH hue (0-360) for tinted monogram bg
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?   // OAuth provider avatar URL; falls back to monogram if missing
+  createdAt     DateTime  @default(now())
+
+  authoredTasks   Task[]         @relation("TaskAuthor")
+  assignedTasks   Task[]         @relation("TaskAssignee")
+  comments        Comment[]
+  events          TaskEvent[]
+  notifications   Notification[]
+  accounts        Account[]
+}
+
+// Auth.js standard table. Links a User to a provider account.
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?  @db.Text
+  access_token      String?  @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?  @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@index([userId])
+}
+
+// Auth.js standard table. We use JWT strategy so VerificationToken is unused
+// in practice, but kept for adapter compatibility / future provider support.
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  key         String   @unique // e.g. "DTR" — used for task ID prefix (DTR-42)
+  name        String
+  description String?  @db.Text // free-form: what this project is, who it's for
+  docsUrl     String?  // canonical documentation link (Notion, Linear, internal wiki)
+  githubUrl   String?  // primary repo URL — used for branch suggestions and PR linking
+  createdAt   DateTime @default(now())
+
+  sprints Sprint[]
+  tasks   Task[]
+}
+
+model Sprint {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name      String
+  startsAt  DateTime
+  endsAt    DateTime
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  tasks Task[]
+
+  @@index([projectId, isActive])
+}
+
+model Task {
+  id        String @id @default(cuid())
+  number    Int    // sequential per project; combined with project.key forms display ID
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sprintId  String?
+  sprint    Sprint? @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+
+  title       String
+  description String?     @db.Text
+  status      TaskStatus  @default(BACKLOG)
+  priority    Priority    @default(MEDIUM)
+  type        TaskType    @default(FEATURE)
+  labels      String[]    @default([])
+
+  authorId   String
+  author     User    @relation("TaskAuthor", fields: [authorId], references: [id])
+  assigneeId String?
+  assignee   User?   @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+
+  estimateHours Int?
+  dueDate       DateTime?
+
+  // Fractional position within (projectId, status). Drop between A and B → (A+B)/2.
+  position Float @default(0)
+
+  // Git integration (filled by webhooks or manual links).
+  branchName String?
+  prUrl      String?
+  prNumber   Int?
+  prStatus   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  comments    Comment[]
+  events      TaskEvent[]
+  reviewItems ReviewItem[]
+
+  @@unique([projectId, number])
+  @@index([projectId, status, position])
+  @@index([sprintId, status])
+}
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskType {
+  BUG
+  FEATURE
+  CHORE
+  REFACTOR
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+model TaskEvent {
+  id        String    @id @default(cuid())
+  taskId    String
+  task      Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  type      EventType
+  data      Json      // arbitrary payload, e.g. { from: "TODO", to: "IN_PROGRESS" }
+  actorId   String?
+  actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime  @default(now())
+
+  notifications Notification[]
+
+  @@index([taskId, createdAt])
+  @@index([createdAt])
+}
+
+// Per-user inbox notification. One TaskEvent can fan out to multiple recipients.
+// `mention` distinguishes @-mentions from passive notifications (assignee/author of task).
+model Notification {
+  id          String    @id @default(cuid())
+  eventId     String
+  event       TaskEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   User      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  mention     Boolean   @default(false)
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([eventId, recipientId]) // one notification per (event, recipient) pair
+  @@index([recipientId, readAt, createdAt])
+  @@index([recipientId, createdAt])
+}
+
+enum EventType {
+  CREATED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  ASSIGNED
+  COMMENT_ADDED
+  PR_LINKED
+}
+
+model ReviewItem {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  label     String
+  done      Boolean  @default(false)
+  position  Int
+  createdAt DateTime @default(now())
+
+  @@index([taskId, position])
+}
